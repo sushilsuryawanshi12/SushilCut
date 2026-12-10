@@ -306,12 +306,18 @@ namespace SushilCut
 
         private static bool HasOpenAppWindow()
         {
+            int selfPid = Process.GetCurrentProcess().Id;
             foreach (Process p in Process.GetProcesses())
             {
                 try
                 {
-                    if (p.MainWindowHandle != IntPtr.Zero &&
-                        p.MainWindowTitle.IndexOf(WindowTitleMarker, StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (p.Id == selfPid) continue;
+                    bool isBrowser =
+                        p.ProcessName.Equals("msedge", StringComparison.OrdinalIgnoreCase) ||
+                        p.ProcessName.Equals("chrome", StringComparison.OrdinalIgnoreCase);
+                    if (isBrowser &&
+                        p.MainWindowHandle != IntPtr.Zero &&
+                        p.MainWindowTitle.StartsWith(WindowTitleMarker, StringComparison.Ordinal))
                     {
                         return true;
                     }
