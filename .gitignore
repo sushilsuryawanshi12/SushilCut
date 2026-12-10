@@ -1,0 +1,10 @@
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+
+# Local browser test profiles
+WebProfile/
+*.user

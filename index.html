@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SushilCut — Creative Cutout, VFX &amp; ASCII Studio</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Studio Header (no widgets link) -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">SC</span>
+        <div class="brand-text">
+          <h1>SushilCut</h1>
+          <span class="brand-sub">cutout &middot; ether &middot; lightning &middot; ascii studio</span>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <label class="top-select-wrap" title="UI theme">
+          <span>theme</span>
+          <select id="themeSelect" aria-label="studio theme">
+            <option value="obsidian">obsidian neon</option>
+            <option value="cyber">cyber terminal</option>
+            <option value="aurora">aurora glass</option>
+            <option value="vapor">sunset vapor</option>
+            <option value="paper">editorial light</option>
+          </select>
+        </label>
+
+        <label class="top-select-wrap" title="Canvas aspect ratio">
+          <span>ratio</span>
+          <select id="ratioSelect" aria-label="canvas aspect ratio">
+            <option value="ig">3:4 (1080&times;1440)</option>
+            <option value="sq">1:1 (1080&times;1080)</option>
+            <option value="reels">9:16 (1080&times;1920)</option>
+            <option value="wide">3:2 (1440&times;960)</option>
+            <option value="hd">16:9 (1920&times;1080)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn" id="headUndo" title="Undo (Ctrl+Z)">undo</button>
+        <button type="button" class="btn" id="headRedo" title="Redo (Ctrl+Y)">redo</button>
+        <button type="button" class="btn" id="headRestart" title="Reset everything">reset</button>
+        <button type="button" class="btn accent" id="headSave">export</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Canvas Stage & Tool Mode Bar -->
+      <section class="stage-col" aria-label="canvas preview">
+        <div class="tool-ribbon" role="toolbar" aria-label="canvas interaction mode">
+          <button type="button" class="tool-btn active" data-tool="stamp" aria-pressed="true">
+            stamp shapes
+          </button>
+          <button type="button" class="tool-btn" data-tool="ascii-stamp" aria-pressed="false">
+            stamp ascii
+          </button>
+          <button type="button" class="tool-btn" data-tool="lightning" aria-pressed="false">
+            lightning brush
+          </button>
+          <button type="button" class="tool-btn" data-tool="move-text" aria-pressed="false">
+            move text
+          </button>
+          <button type="button" class="tool-btn" id="quickSprinkleBtn">
+            + sprinkle
+          </button>
+          <button type="button" class="tool-btn" id="quickStrikeBtn">
+            + strike
+          </button>
+        </div>
+
+        <div class="board" id="board">
+          <canvas
+            id="cutCv"
+            width="1080"
+            height="1440"
+            aria-label="SushilCut interactive studio canvas"
+          ></canvas>
+          <div class="drop-overlay drop-half-a" id="dropHalfA" aria-hidden="true">
+            <span id="dropLabelA">drop on top</span>
+          </div>
+          <div class="drop-overlay drop-half-b" id="dropHalfB" aria-hidden="true">
+            <span id="dropLabelB">drop on bottom</span>
+          </div>
+        </div>
+
+        <p class="canvas-hint" id="canvasHint">
+          click or drag on either half &middot; 1080 &times; 1440 &middot; tool: stamp shapes
+        </p>
+
+        <!-- Dual Video Transport Bars -->
+        <div class="vidbars" id="vidBars" hidden>
+          <div class="vidbar" id="vidBarA" hidden>
+            <span class="vid-badge" id="vidBadgeA">top</span>
+            <button type="button" class="btn sm" id="vidPlayBtnA">pause</button>
+            <button type="button" class="btn sm" id="vidMuteBtnA">muted</button>
+            <input type="range" id="vidSeekA" class="vid-seek" min="0" max="100" step="0.01" value="0" aria-label="top video timeline" />
+            <span class="vid-time" id="vidTimeA">0:00 / 0:00</span>
+          </div>
+          <div class="vidbar" id="vidBarB" hidden>
+            <span class="vid-badge" id="vidBadgeB">bottom</span>
+            <button type="button" class="btn sm" id="vidPlayBtnB">pause</button>
+            <button type="button" class="btn sm" id="vidMuteBtnB">muted</button>
+            <input type="range" id="vidSeekB" class="vid-seek" min="0" max="100" step="0.01" value="0" aria-label="bottom video timeline" />
+            <span class="vid-time" id="vidTimeB">0:00 / 0:00</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Tabbed Studio Inspector -->
+      <aside class="inspector" aria-label="customization controls">
+        <nav class="tab-bar" role="tablist" aria-label="studio panels">
+          <button type="button" class="tab-btn active" role="tab" data-tab="media" aria-selected="true">
+            media &amp; fx
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-tab="shapes" aria-selected="false">
+            shapes <span class="badge" id="shapeCountBadge">54</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-tab="text" aria-selected="false">
+            text &amp; ascii
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-tab="vfx" aria-selected="false">
+            ether &amp; bolts
+          </button>
+        </nav>
+
+        <!-- TAB 1: MEDIA & FX -->
+        <div class="tab-panel active" data-panel="media">
+          <!-- Side A -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">01</span> <span id="labelSideA">top side</span></span>
+              <span class="status-tag" id="statusSideA">empty</span>
+            </div>
+            <div class="btn-row">
+              <label class="btn primary" for="cutFileA">
+                photo <input id="cutFileA" type="file" accept="image/*" hidden />
+              </label>
+              <label class="btn primary" for="cutVidA">
+                video <input id="cutVidA" type="file" accept="video/*" hidden />
+              </label>
+              <button type="button" class="btn" id="colorBtnA">color</button>
+              <button type="button" class="btn" id="gradBtnA">gradient</button>
+              <button type="button" class="btn" id="cropBtnA" hidden>crop</button>
+            </div>
+          </div>
+
+          <!-- Side B -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">02</span> <span id="labelSideB">bottom side</span></span>
+              <span class="status-tag" id="statusSideB">color</span>
+            </div>
+            <div class="btn-row">
+              <label class="btn primary" for="cutFileB">
+                photo <input id="cutFileB" type="file" accept="image/*" hidden />
+              </label>
+              <label class="btn primary" for="cutVidB">
+                video <input id="cutVidB" type="file" accept="video/*" hidden />
+              </label>
+              <button type="button" class="btn active" id="colorBtnB" aria-pressed="true">color</button>
+              <button type="button" class="btn" id="gradBtnB">gradient</button>
+              <button type="button" class="btn" id="cropBtnB" hidden>crop</button>
+            </div>
+          </div>
+
+          <!-- Color & Gradient Picker -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">03</span> color &amp; gradient</span>
+              <div class="seg-pair" role="group" aria-label="target side for color">
+                <button type="button" class="mini-btn" id="targetBtnA" data-target="a" aria-pressed="false">top</button>
+                <button type="button" class="mini-btn active" id="targetBtnB" data-target="b" aria-pressed="true">bottom</button>
+              </div>
+            </div>
+            <div class="swatches" id="cutColors" role="group" aria-label="color palette"></div>
+            <div class="color-inputs-row">
+              <label class="btn sm color-pick-btn" for="cutCustom">
+                <span class="swatch-preview" id="customPreview"></span>
+                <span>primary</span>
+                <input id="cutCustom" type="color" value="#ff2fb9" hidden />
+              </label>
+              <label class="btn sm color-pick-btn" for="cutCustom2">
+                <span class="swatch-preview" id="customPreview2"></span>
+                <span>grad 2nd</span>
+                <input id="cutCustom2" type="color" value="#00e5ff" hidden />
+              </label>
+              <label class="inline-field">
+                <span>angle</span>
+                <input type="range" id="gradAngle" min="0" max="360" value="135" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Layout & Frame Divider -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">04</span> layout &amp; frame</span>
+            </div>
+            <div class="btn-row" id="cutLayouts">
+              <button type="button" class="btn" data-layout="side" aria-pressed="false">side by side</button>
+              <button type="button" class="btn active" data-layout="stacked" aria-pressed="true">stacked</button>
+              <button type="button" class="btn" id="swapBtn">swap sides</button>
+            </div>
+            <div class="slider-grid">
+              <label class="slider-item">
+                <span>divider gap <em id="gapVal">0px</em></span>
+                <input type="range" id="frameGap" min="0" max="64" step="2" value="0" />
+              </label>
+              <label class="slider-item">
+                <span>corner radius <em id="radiusVal">0px</em></span>
+                <input type="range" id="frameRadius" min="0" max="80" step="2" value="0" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Per-Side Creative Filters & Color Grading -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">05</span> creative filters</span>
+              <div class="seg-pair" role="group" aria-label="target side for filters">
+                <button type="button" class="mini-btn active" id="fxTargetA" data-fxtarget="a" aria-pressed="true">top</button>
+                <button type="button" class="mini-btn" id="fxTargetB" data-fxtarget="b" aria-pressed="false">bottom</button>
+              </div>
+            </div>
+            <div class="field-row">
+              <select id="sideFilterSelect" aria-label="creative filter">
+                <option value="none">none (original)</option>
+                <option value="asciify">live ascii-fy</option>
+                <option value="pixelate">pixelate mosaic</option>
+                <option value="halftone">halftone dots</option>
+                <option value="duotone">duotone (cyber)</option>
+                <option value="glitch">glitch slices + rgb</option>
+                <option value="scanlines">vhs scanlines</option>
+              </select>
+              <button type="button" class="btn sm" id="resetFxBtn">reset fx</button>
+            </div>
+            <div class="slider-grid">
+              <label class="slider-item">
+                <span>fx strength <em id="fxStrengthVal">10</em></span>
+                <input type="range" id="fxStrength" min="4" max="32" step="1" value="10" />
+              </label>
+              <label class="slider-item">
+                <span>brightness <em id="fxBrightVal">100%</em></span>
+                <input type="range" id="fxBright" min="30" max="180" step="5" value="100" />
+              </label>
+              <label class="slider-item">
+                <span>contrast <em id="fxContrastVal">100%</em></span>
+                <input type="range" id="fxContrast" min="40" max="220" step="5" value="100" />
+              </label>
+              <label class="slider-item">
+                <span>saturation <em id="fxSatVal">100%</em></span>
+                <input type="range" id="fxSat" min="0" max="240" step="5" value="100" />
+              </label>
+              <label class="slider-item">
+                <span>hue shift <em id="fxHueVal">0&deg;</em></span>
+                <input type="range" id="fxHue" min="0" max="360" step="5" value="0" />
+              </label>
+              <label class="slider-item">
+                <span>blur <em id="fxBlurVal">0px</em></span>
+                <input type="range" id="fxBlur" min="0" max="16" step="1" value="0" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: 54+ CUSTOM SHAPES -->
+        <div class="tab-panel" data-panel="shapes">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">01</span> custom shape library</span>
+              <span class="status-tag" id="selectedShapeName">star</span>
+            </div>
+            <input type="search" id="shapeSearch" class="text-input" placeholder="search 54 shapes (e.g. lightning, skull, crown)..." />
+            <div class="cat-pills" id="shapeCategories">
+              <button type="button" class="mini-btn active" data-cat="all">all</button>
+              <button type="button" class="mini-btn" data-cat="geo">geo</button>
+              <button type="button" class="mini-btn" data-cat="hearts">hearts</button>
+              <button type="button" class="mini-btn" data-cat="sky">sky &amp; ether</button>
+              <button type="button" class="mini-btn" data-cat="nature">nature</button>
+              <button type="button" class="mini-btn" data-cat="symbols">symbols</button>
+              <button type="button" class="mini-btn" data-cat="cyber">cyber</button>
+            </div>
+            <div class="shape-grid" id="shapeGrid" role="listbox" aria-label="custom shapes"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">02</span> shape behavior &amp; style</span>
+            </div>
+            <div class="btn-row" id="stampStyleBtns">
+              <button type="button" class="btn sm active" data-style="cutout" aria-pressed="true">cutout</button>
+              <button type="button" class="btn sm" data-style="outline" aria-pressed="false">outline</button>
+              <button type="button" class="btn sm" data-style="ether" aria-pressed="false">ether glow</button>
+              <button type="button" class="btn sm" data-style="sticker" aria-pressed="false">solid</button>
+            </div>
+            <div class="slider-grid">
+              <label class="slider-item">
+                <span>size <em id="sizeVal">6</em></span>
+                <input type="range" id="cutSize" min="2" max="18" step="1" value="6" />
+              </label>
+              <label class="slider-item">
+                <span>rotation <em id="rotModeVal">scatter</em></span>
+                <select id="rotModeSelect">
+                  <option value="scatter">random scatter</option>
+                  <option value="upright">upright (0&deg;)</option>
+                  <option value="tilt">fixed tilt (25&deg;)</option>
+                </select>
+              </label>
+              <label class="slider-item">
+                <span>live motion</span>
+                <select id="stampAnimSelect">
+                  <option value="none">static</option>
+                  <option value="pulse">pulse</option>
+                  <option value="float">ether float</option>
+                  <option value="spin">spin</option>
+                  <option value="glitch">glitch jitter</option>
+                </select>
+              </label>
+              <label class="slider-item">
+                <span>aura / outline color</span>
+                <input type="color" id="stampAccentColor" value="#00e5ff" />
+              </label>
+            </div>
+            <div class="btn-row" style="margin-top: 10px;">
+              <button type="button" class="btn primary" id="sprinkleBtn">sprinkle batch</button>
+              <button type="button" class="btn" id="clearStampsBtn">clear shapes</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: TEXT & ASCII -->
+        <div class="tab-panel" data-panel="text">
+          <!-- Add Text -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">01</span> add text cutout / sticker</span>
+            </div>
+            <input type="text" id="textInput" class="text-input" value="SUSHILCUT" maxlength="60" placeholder="type text..." />
+            <div class="slider-grid">
+              <label class="slider-item">
+                <span>font</span>
+                <select id="textFont">
+                  <option value="sans">bold sans</option>
+                  <option value="mono">mono code</option>
+                  <option value="serif">editorial serif</option>
+                  <option value="stencil">outline stencil</option>
+                  <option value="script">italic script</option>
+                </select>
+              </label>
+              <label class="slider-item">
+                <span>mode</span>
+                <select id="textMode">
+                  <option value="cutout">mutual cutout</option>
+                  <option value="neon">neon glow text</option>
+                  <option value="solid">solid text</option>
+                </select>
+              </label>
+              <label class="slider-item">
+                <span>size <em id="textSizeVal">96px</em></span>
+                <input type="range" id="textSize" min="28" max="240" step="4" value="96" />
+              </label>
+              <label class="slider-item">
+                <span>angle <em id="textAngleVal">0&deg;</em></span>
+                <input type="range" id="textAngle" min="-180" max="180" step="5" value="0" />
+              </label>
+            </div>
+            <div class="btn-row" style="margin-top: 10px; align-items: center;">
+              <input type="color" id="textColor" value="#00e5ff" aria-label="text color" />
+              <button type="button" class="btn primary" id="addTextBtn">add text to canvas</button>
+              <button type="button" class="btn sm" id="clearTextBtn">clear text</button>
+            </div>
+            <div class="layer-list" id="textLayerList"></div>
+          </div>
+
+          <!-- ASCII / Unicode Code Stamp -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">02</span> ascii &amp; unicode codes</span>
+              <span class="ascii-preview-box" id="asciiCharPreview">&#9733;</span>
+            </div>
+            <div class="field-row">
+              <input type="text" id="asciiCodeInput" class="text-input" value="9733" placeholder="dec (65) or hex (0x26A1) or char" />
+              <button type="button" class="btn sm primary" id="useAsciiStampBtn">stamp mode</button>
+            </div>
+            <p class="mini-note" id="asciiCodeInfo">code: U+2605 (dec 9733) &middot; click canvas or sprinkle</p>
+            <div class="ascii-bank" id="asciiBank"></div>
+          </div>
+
+          <!-- ASCII Art Pattern Generator -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">03</span> ascii patterns</span>
+              <label class="toggle-wrap">
+                <input type="checkbox" id="asciiPatEnable" />
+                <span>active</span>
+              </label>
+            </div>
+            <div class="slider-grid">
+              <label class="slider-item">
+                <span>pattern preset</span>
+                <select id="asciiPatPreset">
+                  <option value="matrix">binary matrix (01)</option>
+                  <option value="blocks">shade blocks (░▒▓█)</option>
+                  <option value="circuit">circuit box (┌─┐│└─┘)</option>
+                  <option value="cross">crosshatch (+#*.)</option>
+                  <option value="waves">waves (~≈~)</option>
+                  <option value="stars">starfield (★✦·+)</option>
+                  <option value="slashes">diagonal (//\\)</option>
+                  <option value="custom">custom string</option>
+                </select>
+              </label>
+              <label class="slider-item">
+                <span>pattern mode</span>
+                <select id="asciiPatMode">
+                  <option value="overlay">overlay tint</option>
+                  <option value="cutout">cutout mask</option>
+                </select>
+              </label>
+              <label class="slider-item">
+                <span>density <em id="asciiPatSizeVal">28px</em></span>
+                <input type="range" id="asciiPatSize" min="14" max="72" step="2" value="28" />
+              </label>
+              <label class="slider-item">
+                <span>opacity <em id="asciiPatAlphaVal">45%</em></span>
+                <input type="range" id="asciiPatAlpha" min="10" max="100" step="5" value="45" />
+              </label>
+            </div>
+            <div class="field-row" style="margin-top: 8px;">
+              <input type="text" id="asciiPatCustom" class="text-input" value="SUSHILCUT*01" placeholder="custom ascii pattern string" />
+              <input type="color" id="asciiPatColor" value="#00ff9d" aria-label="ascii pattern color" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: ETHER & LIGHTNING -->
+        <div class="tab-panel" data-panel="vfx">
+          <!-- Procedural Lightning -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">01</span> lightning generator</span>
+              <label class="toggle-wrap">
+                <input type="checkbox" id="lightningAuto" />
+                <span>auto storm</span>
+              </label>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="strikeNowBtn">strike lightning</button>
+              <button type="button" class="btn" id="lightningBrushBtn">lightning brush</button>
+              <button type="button" class="btn sm" id="clearBoltsBtn">clear bolts</button>
+            </div>
+            <div class="slider-grid">
+              <label class="slider-item">
+                <span>bolt color</span>
+                <input type="color" id="boltColor" value="#00e5ff" />
+              </label>
+              <label class="slider-item">
+                <span>mode</span>
+                <select id="boltMode">
+                  <option value="plasma">neon plasma</option>
+                  <option value="cutout">cutout arc</option>
+                </select>
+              </label>
+              <label class="slider-item">
+                <span>jaggedness <em id="boltDispVal">110</em></span>
+                <input type="range" id="boltDisp" min="20" max="240" step="10" value="110" />
+              </label>
+              <label class="slider-item">
+                <span>thickness <em id="boltWidthVal">4px</em></span>
+                <input type="range" id="boltWidth" min="1" max="14" step="1" value="4" />
+              </label>
+              <label class="slider-item">
+                <span>branches <em id="boltBranchVal">3</em></span>
+                <input type="range" id="boltBranch" min="0" max="6" step="1" value="3" />
+              </label>
+              <label class="slider-item">
+                <span>glow <em id="boltGlowVal">28</em></span>
+                <input type="range" id="boltGlow" min="0" max="60" step="2" value="28" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Ether Field -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><span class="num">02</span> ether &amp; aurora field</span>
+              <label class="toggle-wrap">
+                <input type="checkbox" id="etherEnable" />
+                <span>active</span>
+              </label>
+            </div>
+            <div class="slider-grid">
+              <label class="slider-item">
+                <span>ether style</span>
+                <select id="etherStyle">
+                  <option value="aurora">aurora ribbons</option>
+                  <option value="nebula">nebula wisps</option>
+                  <option value="stardust">ether stardust</option>
+                  <option value="prism">prism halo</option>
+                </select>
+              </label>
+              <label class="slider-item">
+                <span>blend mode</span>
+                <select id="etherBlend">
+                  <option value="screen">screen (luminous)</option>
+                  <option value="lighter">additive glow</option>
+                  <option value="overlay">soft overlay</option>
+                </select>
+              </label>
+              <label class="slider-item">
+                <span>intensity <em id="etherAlphaVal">65%</em></span>
+                <input type="range" id="etherAlpha" min="10" max="100" step="5" value="65" />
+              </label>
+              <label class="slider-item">
+                <span>flow speed <em id="etherSpeedVal">1.0x</em></span>
+                <input type="range" id="etherSpeed" min="0" max="3" step="0.2" value="1" />
+              </label>
+              <label class="slider-item">
+                <span>ether color 1</span>
+                <input type="color" id="etherColor1" value="#a855f7" />
+              </label>
+              <label class="slider-item">
+                <span>ether color 2</span>
+                <input type="color" id="etherColor2" value="#00e5ff" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Mobile Dock -->
+  <nav class="dock" id="dock" aria-label="quick actions">
+    <button type="button" class="btn" id="dockUndo">undo</button>
+    <button type="button" class="btn" id="dockRedo">redo</button>
+    <button type="button" class="btn" id="dockRestart">reset</button>
+    <button type="button" class="btn accent" id="dockSave">export</button>
+  </nav>
+
+  <!-- Crop Modal -->
+  <div class="modal-backdrop" id="cropModal" role="dialog" aria-modal="true" aria-labelledby="cropTitle" hidden>
+    <div class="modal-card">
+      <h2 class="modal-title" id="cropTitle">crop &amp; frame</h2>
+      <p class="modal-sub">drag to move &middot; slide to zoom</p>
+      <div class="crop-frame">
+        <canvas id="cropCv" width="750" height="500"></canvas>
+      </div>
+      <div class="crop-controls">
+        <span>zoom</span>
+        <input type="range" id="cropZoom" min="1" max="3" step="0.01" value="1" aria-label="crop zoom" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="cropCancel">cancel</button>
+        <button type="button" class="btn accent" id="cropOk">apply crop</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Render Progress Modal -->
+  <div class="modal-backdrop" id="renderModal" role="dialog" aria-modal="true" aria-labelledby="renderTitle" hidden>
+    <div class="modal-card compact">
+      <h2 class="modal-title" id="renderTitle">rendering video</h2>
+      <p class="modal-sub" id="renderSub">capturing frames...</p>
+      <div class="progress-track">
+        <div class="progress-fill" id="renderFill"></div>
+      </div>
+      <p class="render-pct" id="renderPct">0%</p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="renderCancel">cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Sheet Modal -->
+  <div class="modal-backdrop" id="saveModal" role="dialog" aria-modal="true" aria-labelledby="saveTitle" hidden>
+    <div class="modal-card">
+      <h2 class="modal-title" id="saveTitle">exported by SushilCut</h2>
+      <div class="export-preview" id="exportPreview"></div>
+      <div class="modal-actions stack">
+        <a class="btn accent" id="sheetDl" download="sushilcut.png">download</a>
+        <button type="button" class="btn" id="sheetPngFallback" hidden>save still frame (.png)</button>
+      </div>
+      <p class="modal-sub" id="saveSub">ready to download locally.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="sheetClose">back to studio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notice Modal -->
+  <div class="modal-backdrop" id="noticeModal" role="dialog" aria-modal="true" aria-labelledby="noticeTitle" hidden>
+    <div class="modal-card compact">
+      <h2 class="modal-title" id="noticeTitle">SushilCut</h2>
+      <p class="modal-sub" id="noticeMsg"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn accent" id="noticeClose">ok</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="shapes.js"></script>
+  <script src="fx.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
