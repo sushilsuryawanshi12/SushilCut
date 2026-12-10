@@ -5,10 +5,16 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+
+[assembly: AssemblyTitle("SushilCut")]
+[assembly: AssemblyDescription("SushilCut — Offline Creative Cutout, VFX & ASCII Studio")]
+[assembly: AssemblyProduct("SushilCut")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Sushil")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 namespace SushilCut
 {
@@ -31,26 +37,6 @@ namespace SushilCut
 
         private static volatile bool _running = true;
 
-        [DllImport("user32.dll")]
-        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsWindowVisible(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-        [DllImport("user32.dll")]
-        private static extern bool SetForegroundWindow(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsIconic(IntPtr hWnd);
-
-        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
         [STAThread]
         private static int Main(string[] args)
         {
@@ -59,7 +45,12 @@ namespace SushilCut
             {
                 if (!createdNew)
                 {
-                    FocusExistingWindow();
+                    MessageBox.Show(
+                        "SushilCut is already running.",
+                        "SushilCut",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information
+                    );
                     return 0;
                 }
 
@@ -290,7 +281,7 @@ namespace SushilCut
                     bool appeared = false;
                     for (int i = 0; i < 40; i++)
                     {
-                        if (FindAppWindow() != IntPtr.Zero)
+                        if (HasOpenAppWindow())
                         {
                             appeared = true;
                             break;
@@ -300,7 +291,7 @@ namespace SushilCut
 
                     if (appeared)
                     {
-                        while (FindAppWindow() != IntPtr.Zero)
+                        while (HasOpenAppWindow())
                         {
                             Thread.Sleep(400);
                         }
@@ -313,33 +304,24 @@ namespace SushilCut
             }
         }
 
-        private static IntPtr FindAppWindow()
+        private static bool HasOpenAppWindow()
         {
-            IntPtr found = IntPtr.Zero;
-            EnumWindows((hWnd, lParam) =>
+            foreach (Process p in Process.GetProcesses())
             {
-                if (!IsWindowVisible(hWnd)) return true;
-                var sb = new StringBuilder(256);
-                GetWindowText(hWnd, sb, sb.Capacity);
-                string title = sb.ToString();
-                if (title.IndexOf(WindowTitleMarker, StringComparison.OrdinalIgnoreCase) >= 0)
+                try
                 {
-                    found = hWnd;
-                    return false;
+                    if (p.MainWindowHandle != IntPtr.Zero &&
+                        p.MainWindowTitle.IndexOf(WindowTitleMarker, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
                 }
-                return true;
-            }, IntPtr.Zero);
-            return found;
-        }
-
-        private static void FocusExistingWindow()
-        {
-            IntPtr hWnd = FindAppWindow();
-            if (hWnd != IntPtr.Zero)
-            {
-                if (IsIconic(hWnd)) ShowWindow(hWnd, 9);
-                SetForegroundWindow(hWnd);
+                catch
+                {
+                    // Ignore inaccessible system processes
+                }
             }
+            return false;
         }
 
         private sealed class TrayFallbackContext : ApplicationContext
