@@ -21,7 +21,6 @@ namespace SushilCut
     internal static class Program
     {
         private const string MutexName = @"Local\SushilCut_SingleInstance_v1";
-        private const string WindowTitleMarker = "SushilCut";
 
         private static readonly Dictionary<string, byte[]> Assets = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string> MimeTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -239,6 +238,19 @@ namespace SushilCut
             return null;
         }
 
+        private static void CleanupStaleProfiles()
+        {
+            try
+            {
+                string tempRoot = Path.GetTempPath();
+                foreach (string dir in Directory.GetDirectories(tempRoot, "SushilCut_Profile_*"))
+                {
+                    try { Directory.Delete(dir, true); } catch { }
+                }
+            }
+            catch { }
+        }
+
         private static void LaunchAppWindow(string url)
         {
             string browser = FindBrowserExecutable();
@@ -249,15 +261,15 @@ namespace SushilCut
                 return;
             }
 
+            CleanupStaleProfiles();
             string profileDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SushilCut",
-                "WebProfile"
+                Path.GetTempPath(),
+                "SushilCut_Profile_" + Guid.NewGuid().ToString("N").Substring(0, 8)
             );
             Directory.CreateDirectory(profileDir);
 
             string arguments = string.Format(
-                "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1320,900 --no-first-run --no-default-browser-check --disable-background-mode",
+                "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1320,900 --no-first-run --no-default-browser-check --disable-background-mode --disable-sync --disable-features=msEdgeFirstRunExperience",
                 url,
                 profileDir
             );
@@ -269,65 +281,22 @@ namespace SushilCut
                 UseShellExecute = false
             };
 
-            using (Process proc = Process.Start(psi))
+            try
             {
-                if (proc == null)
+                using (Process proc = Process.Start(psi))
                 {
-                    throw new InvalidOperationException("Failed to start browser app process.");
-                }
-
-                if (proc.WaitForExit(2000))
-                {
-                    bool appeared = false;
-                    for (int i = 0; i < 40; i++)
+                    if (proc == null)
                     {
-                        if (HasOpenAppWindow())
-                        {
-                            appeared = true;
-                            break;
-                        }
-                        Thread.Sleep(200);
+                        throw new InvalidOperationException("Failed to start browser app process.");
                     }
 
-                    if (appeared)
-                    {
-                        while (HasOpenAppWindow())
-                        {
-                            Thread.Sleep(400);
-                        }
-                    }
-                }
-                else
-                {
                     proc.WaitForExit();
                 }
             }
-        }
-
-        private static bool HasOpenAppWindow()
-        {
-            int selfPid = Process.GetCurrentProcess().Id;
-            foreach (Process p in Process.GetProcesses())
+            finally
             {
-                try
-                {
-                    if (p.Id == selfPid) continue;
-                    bool isBrowser =
-                        p.ProcessName.Equals("msedge", StringComparison.OrdinalIgnoreCase) ||
-                        p.ProcessName.Equals("chrome", StringComparison.OrdinalIgnoreCase);
-                    if (isBrowser &&
-                        p.MainWindowHandle != IntPtr.Zero &&
-                        p.MainWindowTitle.StartsWith(WindowTitleMarker, StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
-                }
-                catch
-                {
-                    // Ignore inaccessible system processes
-                }
+                try { Directory.Delete(profileDir, true); } catch { }
             }
-            return false;
         }
 
         private sealed class TrayFallbackContext : ApplicationContext
